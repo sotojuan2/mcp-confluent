@@ -1,0 +1,21 @@
+# Secretos / Secrets
+mcp/secrets.env
+*.env
+!*.env.example
+!mcp/secrets.env.example
+
+# Perfil activo del MCP (copia de uno de los config.*.yaml) / Active MCP profile
+mcp/config.yaml
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+
+# Platform: ficheros generados por config-init / generated files
+platform/vol/
+
+# SO / editor
+.DS_Store

@@ -1,0 +1,17 @@
+# Solo Platform: sirve antes de crear el cluster de Cloud (no necesita secretos)
+# Platform only: works before the Cloud cluster exists (needs no secrets)
+#
+#   cd mcp && cp config.platform.yaml config.yaml   (perfil activo / active profile)
+#   npx @confluentinc/mcp-confluent --config config.yaml
+#
+# Verificado / Verified: 12 tools activas / 12 enabled tools (Kafka + Schema Registry)
+
+connections:
+
+  platform:
+    type: direct
+    description: "Confluent Platform 8.4.1 (docker compose, sin autenticación / no auth)"
+    kafka:
+      bootstrap_servers: localhost:9092
+    schema_registry:
+      endpoint: http://localhost:8081

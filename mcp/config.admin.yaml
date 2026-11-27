@@ -1,0 +1,43 @@
+# Config del MCP open-source: Cloud + Platform, lectura/escritura
+# Open-source MCP config: Cloud + Platform, read/write
+#
+# Arranque / Start:
+#   cd mcp && cp config.admin.yaml config.yaml   (perfil activo / active profile)
+#   npx @confluentinc/mcp-confluent --config config.yaml   (con las variables de secrets.env exportadas / with secrets.env exported)
+#
+# Los secretos vienen de mcp/secrets.env (ver secrets.env.example)
+# Secrets come from mcp/secrets.env (see secrets.env.example)
+
+connections:
+
+  cloud:
+    type: direct
+    description: "Confluent Cloud (AWS eu-west-1)"
+    kafka:
+      bootstrap_servers: ${CLOUD_BOOTSTRAP}
+      auth:
+        type: api_key
+        key: ${CLOUD_KAFKA_API_KEY}
+        secret: ${CLOUD_KAFKA_API_SECRET}
+      rest_endpoint: ${CLOUD_KAFKA_REST_ENDPOINT}
+      cluster_id: ${CLOUD_KAFKA_CLUSTER_ID}
+      env_id: ${CLOUD_ENV_ID}
+    schema_registry:
+      endpoint: ${CLOUD_SR_ENDPOINT}
+      auth:
+        type: api_key
+        key: ${CLOUD_SR_API_KEY}
+        secret: ${CLOUD_SR_API_SECRET}
+    confluent_cloud:
+      auth:
+        type: api_key
+        key: ${CLOUD_API_KEY}
+        secret: ${CLOUD_API_SECRET}
+
+  platform:
+    type: direct
+    description: "Confluent Platform 8.4.1 (docker compose, sin autenticación / no auth)"
+    kafka:
+      bootstrap_servers: localhost:9092
+    schema_registry:
+      endpoint: http://localhost:8081
