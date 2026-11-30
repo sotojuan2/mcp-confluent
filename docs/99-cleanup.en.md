@@ -2,17 +2,43 @@
 
 ## 1. Destroy Confluent Cloud (important: stops the cost)
 
-First remove what Terraform does **not** manage. It is created by hand in acts 06 and 07, and a connector keeps billing while it exists:
+First stop the Docker consumer of act 07 and remove what Terraform does **not** manage (the act 06 table, the Global API keys and the connectors launched from the console). A connector keeps billing while it exists:
 
 ```bash
-confluent rtce rtce-topic delete demo.orders --environment <ENV_ID> --cluster <LKC_ID>
-confluent connect cluster list --environment <ENV_ID> --cluster <LKC_ID>     # then delete each connector:
-confluent connect cluster delete <CONNECTOR_ID> --environment <ENV_ID> --cluster <LKC_ID>
-confluent api-key list                                                        # find the Global keys of the demo service accounts
-confluent api-key delete <GLOBAL_API_KEY>                                     # one for demo-mcp-admin (act 06), one for demo-mcp-readonly (act 07)
+scripts/consumer.sh stop
+docker rm jsoto-demo-consumer
+ENV_ID=$(terraform -chdir=cloud/terraform output -raw environment_id)
+LKC_ID=$(terraform -chdir=cloud/terraform output -raw kafka_cluster_id)
+confluent rtce rtce-topic delete demo.orders --environment "$ENV_ID" --cluster "$LKC_ID"
+confluent connect cluster list --environment "$ENV_ID" --cluster "$LKC_ID"
 ```
 
-This includes any connector launched from the console (for example *Sample Data*) and the Datagen of act 06. Whether `terraform destroy` fails with connectors still present was not tested: delete them first.
+The connector list shows each one's ID (`lcc-...`). Delete the ones Terraform does **not** own, replacing the ID (example):
+
+```bash
+confluent connect cluster delete lcc-abc123 --environment "$ENV_ID" --cluster "$LKC_ID"
+```
+
+**API keys:** the ones Terraform created (Kafka, Schema Registry and Cloud keys of the `demo-*` service accounts) are deleted by `terraform destroy`: do nothing. You only need to delete by hand the **Global API keys** you created in act 06 or 08. `confluent api-key list` lists the keys of the **whole organization**, other people's included, so filter by your demo service accounts:
+
+```bash
+confluent iam service-account list -o json | python3 -c "
+import sys,json,subprocess
+sa={s['id']:s['name'] for s in json.load(sys.stdin) if s['name'].startswith('JSOTO-demo')}
+for k in json.loads(subprocess.run(['confluent','api-key','list','-o','json'],capture_output=True,text=True).stdout):
+    if k['owner'] in sa: print(k['key'],sa[k['owner']],k['resource_type'])
+"
+```
+
+The `kafka` and `schema-registry` keys, and the `cloud` ones matching Terraform's outputs, belong to Terraform. If you see another one from your service accounts, it is a Global key you created: delete it, replacing the ID (made-up example, use the one in the list):
+
+```bash
+confluent api-key delete ABCDEFGHIJKLMNOP
+```
+
+> **Copy the blocks as they are, with no `<...>` and no trailing `#` comments.** In zsh, `<ENV_ID>` is read as an input redirection and `#` is not a comment in an interactive terminal: it gives `zsh: parse error near '\n'`. If `rtce-topic delete` says it does not exist, ignore it.
+
+The connectors to delete by hand are those launched from the console (for example *Sample Data*, the `sample_data` launcher). Do **not** delete `JSOTO-datagen-orders`: Terraform manages it, along with its service accounts, ACLs and the `demo.datagen-orders` topic, and `terraform destroy` removes them. It was not tested that `terraform destroy` works with the connector running: if it fails, delete it with `confluent connect cluster delete` and run destroy again.
 
 With `TF_VAR_confluent_cloud_api_key` and `TF_VAR_confluent_cloud_api_secret` still exported:
 

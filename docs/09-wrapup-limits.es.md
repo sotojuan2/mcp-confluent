@@ -1,4 +1,4 @@
-# 08. Cierre y límites (~3 min)
+# 09. Cierre y límites (~3 min)
 
 ## Lo que has visto
 

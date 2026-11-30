@@ -1,4 +1,4 @@
-# 07. Act: Security (~8 min)
+# 08. Act: Security (~8 min)
 
 **Servers:** both. **Core idea:** there are two control models, and you should know which one you are using.
 
@@ -8,7 +8,7 @@
 | Credentials | API keys on your machine | OAuth as yourself (or API key) |
 | Auditing | Whatever you set up | Each call is logged as `mcp.tools/call.<tool>` |
 
-> **Verification status:** A, B and C were tested. With `read_only` the Platform connection keeps 7 tools and Cloud 27; `delete-topics` answers *Tool not found*; `explain-disabled-tools` lists each blocked tool and why; `--block-tools` blocks just those and leaves `produce-message`. On the managed server, the read-only account is rejected with `FORBIDDEN` when it calls `restart_connector`. Not tested: OAuth from Claude Code and where the audit log is read.
+> **Verification status:** A, B and C were tested. With `read_only` the Platform connection keeps 7 tools and Cloud 27; `delete-topics` answers *Tool not found*; `explain-disabled-tools` lists each blocked tool and why; `--block-tools` blocks just those and leaves `produce-message`. On the managed server, the read-only account is rejected with `FORBIDDEN` when it calls `restart_connector`. OAuth from Claude Code against the global server was tested by the author (act 07). Not tested: where the audit log is read.
 
 ## A. Read-only mode (open-source)
 
@@ -50,7 +50,7 @@ claude mcp add confluent -- npx -y @confluentinc/mcp-confluent --config config.y
 
 ## C. RBAC with the managed MCP
 
-Register the server through OAuth (document 03) and act as yourself:
+Register the server through OAuth (document 03; `confluent-mcp-global` for the global one, `confluent-mcp-regional` for the regional one) and act as yourself:
 
 > List my environments and clusters.
 
@@ -78,7 +78,7 @@ Try it with the agent connected as read-only:
 
 It will try and receive the permission error. That is what sets it apart from `read_only`, where the tool does not even exist.
 
-> Access depends on the **credential**, not the endpoint. OAuth with Claude Code has not been tested here.
+> Access depends on the **credential**, not the endpoint. OAuth with Claude Code worked against the global server (act 07).
 
 Actions that do change things on the managed server: `restart_connector`, `update_connector_config`, `create_flink_statement`, `delete_flink_statement`. The documentation recommends **turning off auto-approve** in the client for them.
 
@@ -88,6 +88,6 @@ The managed server's documentation says each call is logged with the method `mcp
 
 ## An honest warning
 
-With the open-source server, `read_only` and `--block-tools` **only protect against this agent**. The credentials remain in your `secrets.env`, and this demo's Platform broker has no authentication: any other client could delete topics. Real control needs RBAC or ACLs on the cluster itself, which is what the managed server offers and what **this MCP cannot configure** (see document 08).
+With the open-source server, `read_only` and `--block-tools` **only protect against this agent**. The credentials remain in your `secrets.env`, and this demo's Platform broker has no authentication: any other client could delete topics. Real control needs RBAC or ACLs on the cluster itself, which is what the managed server offers and what **this MCP cannot configure** (see document 09).
 
-Next: [08. Wrap-up and limits](08-wrapup-limits.en.md)
+Next: [09. Wrap-up and limits](09-wrapup-limits.en.md)

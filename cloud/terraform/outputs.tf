@@ -56,3 +56,46 @@ output "admin_cloud_api_secret" {
   value     = confluent_api_key.admin_cloud.secret
   sensitive = true
 }
+
+# --- Flujo de troubleshooting (troubleshooting.tf) / Troubleshooting flow
+output "demo_topic" {
+  value = confluent_kafka_topic.datagen_orders.topic_name
+}
+
+output "demo_connector_id" {
+  value = confluent_connector.datagen_orders.id
+}
+
+output "demo_connector_name" {
+  value = confluent_connector.datagen_orders.config_nonsensitive["name"]
+}
+
+output "connector_sa_id" {
+  value = confluent_service_account.connector.id
+}
+
+output "consumer_sa_id" {
+  value = confluent_service_account.consumer.id
+}
+
+output "consumer_group_id" {
+  value = "${var.prefix}-demo-consumer"
+}
+
+output "consumer_kafka_api_key" {
+  value = confluent_api_key.consumer_kafka.id
+}
+
+output "consumer_kafka_api_secret" {
+  value     = confluent_api_key.consumer_kafka.secret
+  sensitive = true
+}
+
+output "consumer_sr_api_key" {
+  value = confluent_api_key.consumer_sr.id
+}
+
+output "consumer_sr_api_secret" {
+  value     = confluent_api_key.consumer_sr.secret
+  sensitive = true
+}

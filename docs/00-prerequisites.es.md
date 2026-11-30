@@ -8,7 +8,7 @@
 | Terraform | Confluent Cloud | `terraform version` |
 | Node.js y npx | Ejecutar `@confluentinc/mcp-confluent` | `npx --version` |
 | Claude Code | Cliente MCP de la demo | `claude --version` |
-| Confluent CLI (opcional) | Mostrar usuarios y role bindings en el acto 08 | `confluent version` |
+| Confluent CLI (opcional) | Mostrar usuarios y role bindings en el acto 09 | `confluent version` |
 
 Versiones con las que se probó: Docker 29, Compose 5, Terraform 1.16, Node 26, Claude Code 2.1.
 

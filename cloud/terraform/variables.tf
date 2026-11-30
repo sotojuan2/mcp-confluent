@@ -27,3 +27,9 @@ variable "confluent_cloud_api_secret" {
   type        = string
   sensitive   = true
 }
+
+variable "connector_access" {
+  description = "Concede al conector Datagen los ACLs de Kafka sobre el topic (false = revocar y provocar FAILED por autorización) / Grants the Datagen connector Kafka ACLs on the topic (false = revoke, connector goes FAILED on authorization)"
+  type        = bool
+  default     = true
+}

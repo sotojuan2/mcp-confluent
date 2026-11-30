@@ -50,7 +50,7 @@ Tools: `create-topic-tags`, `add-tags-to-topic`, `search-topics-by-tag`. Buen pu
 
 ## No borres el schema
 
-La tool `delete-schema` existe: sin `version`, borra **todas** las versiones. Aquí no la usamos porque el acto 06 necesita el schema. Menciónala como ejemplo de por qué existe el acto 07.
+La tool `delete-schema` existe: sin `version`, borra **todas** las versiones. Aquí no la usamos porque el acto 06 necesita el schema. Menciónala como ejemplo de por qué existe el acto 08.
 
 ## Qué decir
 

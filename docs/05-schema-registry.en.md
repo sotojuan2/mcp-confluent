@@ -50,7 +50,7 @@ Tools: `create-topic-tags`, `add-tags-to-topic`, `search-topics-by-tag`. A good 
 
 ## Do not delete the schema
 
-The `delete-schema` tool exists: without `version` it deletes **all** versions. We do not use it here because act 06 needs the schema. Mention it as an example of why act 07 exists.
+The `delete-schema` tool exists: without `version` it deletes **all** versions. We do not use it here because act 06 needs the schema. Mention it as an example of why act 08 exists.
 
 ## What to say
 

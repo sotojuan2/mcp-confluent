@@ -11,7 +11,8 @@ One page to run the demo: what to prepare, the order and timing of the acts, how
 | ☐ | `terraform apply` run and `mcp/secrets.env` generated | [02](02-cloud-terraform.en.md) |
 | ☐ | MCP servers registered (Claude Code started from `mcp/` with `secrets.env` exported), `list-configured-connections` shows `cloud` and `platform` | [03](03-connect-mcp.en.md) |
 | ☐ | For act 06: Lightning Table feature available in your org; Global API key ready | [06](06-lightning-tables.en.md) |
-| ☐ | For act 07 C: Global API key for `demo-mcp-readonly` ready, and a connector to try to restart | [07](07-security.en.md) |
+| ☐ | For act 07: managed global MCP registered through OAuth as `confluent-mcp-global` (and authenticated), connector `JSOTO-datagen-orders` `RUNNING`, and the consumer started (`scripts/consumer.sh start`) | [07](07-troubleshooting.en.md) |
+| ☐ | For act 08 C: Global API key for `demo-mcp-readonly` ready, and a connector to try to restart | [08](08-security.en.md) |
 | ☐ | **One full rehearsal**, then the reset below | this page |
 
 ## Order and timing
@@ -21,10 +22,11 @@ One page to run the demo: what to prepare, the order and timing of the acts, how
 | [04 Broker](04-broker.en.md) | 8 | Platform up; `cloud` connection | Topic `demo.orders` and subject `demo.orders-value` (Avro) on both connections |
 | [05 Schema Registry](05-schema-registry.en.md) | 6 | Act 04 done | Schema v2 with the optional `status`; tag `PII` on Cloud |
 | [06 Lightning Tables](06-lightning-tables.en.md) | 8 | Act 05 done; Global API key | `demo.orders` compacted and exposed as a table |
-| [07 Security](07-security.en.md) | 8 | Admin and read-only configs | `mcp/config.yaml` holding the read-only profile |
-| [08 Wrap-up](08-wrapup-limits.en.md) | 3 | | |
+| [07 Troubleshooting](07-troubleshooting.en.md) | 10 | Terraform applied (act 02); managed global MCP registered and open-source MCP; Docker | Connector `RUNNING` and consumer running |
+| [08 Security](08-security.en.md) | 8 | Admin and read-only configs | `mcp/config.yaml` holding the read-only profile |
+| [09 Wrap-up](09-wrapup-limits.en.md) | 3 | | |
 
-About 33 minutes. The acts are **chained**: do not skip 04 and 05 before 06, and do not delete the topic or the schema in between.
+About 43 minutes. Acts 04 to 06 are **chained**: do not skip 04 and 05 before 06, and do not delete the topic or the schema in between. Act 07 uses another topic (`demo.datagen-orders`) and does not depend on them.
 
 Tip: the Lightning Table takes a while to provision (`--wait` blocks until it is `ACTIVE`; the time was not measured). Start it and keep talking.
 
@@ -39,13 +41,27 @@ The second call is needed: the first is a *soft delete*. On Platform the first a
 Then, from the terminal, remove what the agent cannot:
 
 ```bash
-confluent rtce rtce-topic delete demo.orders --environment <ENV_ID> --cluster <LKC_ID>
-confluent connect cluster list --environment <ENV_ID> --cluster <LKC_ID>     # delete the Datagen if you created it
+ENV_ID=$(terraform -chdir=cloud/terraform output -raw environment_id)
+LKC_ID=$(terraform -chdir=cloud/terraform output -raw kafka_cluster_id)
+confluent rtce rtce-topic delete demo.orders --environment "$ENV_ID" --cluster "$LKC_ID"
 ```
 
-The `PII` tag can stay: creating it again answers with a success message that carries an "already exists" note inside, and it is harmless. If you registered the read-only MCP at the end of act 07, go back to the admin profile: `cd mcp && cp config.admin.yaml config.yaml` and restart Claude Code.
+The `PII` tag can stay: creating it again answers with a success message that carries an "already exists" note inside, and it is harmless. If you registered the read-only MCP at the end of act 08, go back to the admin profile: `cd mcp && cp config.admin.yaml config.yaml` and restart Claude Code.
 
 This procedure was run from the agent's tools (topics, subjects, table) and everything came back to the starting point.
+
+### Getting the act 07 scenarios ready
+
+```bash
+terraform -chdir=cloud/terraform apply          # no variables: connector with all its permissions
+```
+
+If you come from a rehearsal with `connector_access=false`, the connector is still `FAILED`: about 1 min after the `apply` (ACL propagation), ask the agent for `restart_connector` on `JSOTO-datagen-orders` (or `confluent connect cluster ...`) and confirm `RUNNING` with `get_connector_status`. Then:
+
+```bash
+scripts/consumer.sh start
+scripts/consumer.sh logs --once                 # check that records are arriving
+```
 
 ## If something fails live
 

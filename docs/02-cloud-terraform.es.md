@@ -1,8 +1,8 @@
 # 02. Confluent Cloud con Terraform
 
-> **Estado:** el Terraform valida (`terraform validate`), pero **no se ha ejecutado `apply`** en la preparación de esta demo. Ejecútalo una vez antes de presentar.
+> **Estado:** `apply` ejecutado contra Confluent Cloud AWS `eu-west-1`: 26 recursos en total (13 de la base + 13 del flujo del acto 07). Ejecútalo una vez antes de presentar.
 >
-> **Coste:** crea un cluster **Standard** y Stream Governance Essentials. Cuestan dinero mientras existan. Destrúyelos con el documento [99](99-cleanup.es.md).
+> **Coste:** crea un cluster **Standard**, Stream Governance Essentials y un conector Datagen. Cuestan dinero mientras existan. El conector, según la consola, unos 0,038 $/hora más unos 0,0275 $/GB. Destrúyelo todo con el documento [99](99-cleanup.es.md).
 
 ## Qué crea
 
@@ -14,6 +14,14 @@
 | API keys del admin: Kafka, Schema Registry y Cloud | Credenciales del MCP |
 | Service account `demo-mcp-readonly` + `DeveloperRead` (topics y subjects) + `DataDiscovery` | Acto de seguridad |
 | API key de Cloud del `readonly` | Conectar el MCP gestionado con permisos limitados |
+| Topic `demo.datagen-orders` (3 particiones) | Flujo del [acto 07](07-troubleshooting.es.md) |
+| Service account `JSOTO-demo-connector` + 3 ACLs (WRITE y DESCRIBE sobre el topic, DESCRIBE sobre el cluster) + `ResourceOwner` sobre el subject `demo.datagen-orders-value` | Identidad del conector, con permisos mínimos |
+| Conector `JSOTO-datagen-orders` (DatagenSource, Avro) | Genera pedidos en el topic |
+| Service account `JSOTO-demo-consumer` + ACLs de lectura (topic y grupo) + `DeveloperRead` sobre el subject + API keys de Kafka y de Schema Registry | Identidad del consumer en Docker (`scripts/consumer.sh`) |
+
+Son 13 recursos más que la base, 26 en total.
+
+**Variable `connector_access`** (bool, por defecto `true`): con `-var connector_access=false` Terraform destruye las 2 ACLs del topic del conector (WRITE y DESCRIBE) y el conector pasa a `FAILED`. Es el escenario A del acto 07; con el valor por defecto se restauran.
 
 ## Paso 1. Crear la Cloud API key de Terraform (a mano)
 
@@ -46,7 +54,9 @@ terraform apply
 
 Todo se crea con el prefijo `JSOTO-` (variable `prefix`) para localizarlo en Confluent Cloud. Cámbialo con `-var prefix=OTRO` o en un `terraform.tfvars`.
 
-Revisa el `plan` antes de confirmar. Los role bindings tardan en propagarse: el provider espera unos 90 s por defecto, y puede aparecer algún 403 transitorio.
+Revisa el `plan` antes de confirmar. Los role bindings tardan en propagarse: el provider espera unos 90 s por defecto, y puede aparecer algún 403 transitorio. Los 13 recursos del acto 07 añaden del orden de 1-2 min más el provisioning del conector (no se midió la cifra exacta).
+
+Sin variables, el `apply` deja el conector con todos sus permisos (`connector_access=true`).
 
 ## Paso 4. Rellenar `mcp/secrets.env`
 

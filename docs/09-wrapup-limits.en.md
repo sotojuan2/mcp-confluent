@@ -1,4 +1,4 @@
-# 08. Wrap-up and limits (~3 min)
+# 09. Wrap-up and limits (~3 min)
 
 ## What you have seen
 

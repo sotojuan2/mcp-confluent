@@ -59,6 +59,8 @@ claude mcp add --transport http --client-id claude-cli confluent-mcp-regional \
 
 Inside Claude Code type `/mcp`, pick each server and press **Authenticate**. The browser opens. You act with **your** RBAC permissions.
 
+Use exactly the name `confluent-mcp-global`: acts [07](07-troubleshooting.en.md) and [08](08-security.en.md) assume it is registered that way. OAuth against the global server from Claude Code was tested (the author's screenshot in act 07).
+
 ### With an API key (for the read-only role)
 
 The credential goes in the `Authorization: Basic` header as `key:secret` in base64:

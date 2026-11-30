@@ -17,7 +17,7 @@ Cada entrada **ocurrió o se reprodujo** mientras se construía la demo, salvo d
 |---|---|---|
 | Error de autenticación, o «No value for required variable» (*no reproducido*) | `TF_VAR_confluent_cloud_api_key` / `_secret` no están exportadas **en este terminal** | `[ -n "$TF_VAR_confluent_cloud_api_key" ] && echo set`, y expórtalas de nuevo (documento 02) |
 | Un 403 transitorio al crear role bindings o keys (*no reproducido*; lo documenta el provider) | El role binding aún no se propagó | Espera unos 90 s y vuelve a lanzar `terraform apply` |
-| El `apply` tarda unos 2 minutos | Normal: los role bindings y las API keys son lentos | Espera |
+| El `apply` tarda unos 2 minutos | Normal: los role bindings y las API keys son lentos. Con el flujo del acto 07 tarda algo más (conector) | Espera |
 
 ## MCP open-source
 
@@ -37,7 +37,7 @@ Cada entrada **ocurrió o se reprodujo** mientras se construía la demo, salvo d
 | Síntoma | Causa | Solución |
 |---|---|---|
 | El servidor regional responde **404** | Una Cloud API key no sirve en el servidor regional | Usa una API key **Global** (documento 03) |
-| `FORBIDDEN: insufficient permissions` | La identidad no tiene el rol para esa tool | Esperado para la cuenta de solo lectura en `restart_connector`: es la demostración del acto 07 C |
+| `FORBIDDEN: insufficient permissions` | La identidad no tiene el rol para esa tool | Esperado para la cuenta de solo lectura en `restart_connector`: es la demostración del acto 08 C |
 
 Para comprobar el servidor gestionado global sin Claude Code (probado; pasa tu clave en base64):
 
@@ -58,5 +58,18 @@ El servidor regional responde en formato event-stream (líneas que empiezan por 
 | `FE_CUSTOMER_NOT_FOUND` | El topic de Kafka se borró y recreó bajo una tabla existente | Borra la tabla y habilítala de nuevo (acto 06, paso 2) |
 | `MT_SCHEMA_ERROR ... a required field was added` | El schema recibió un campo requerido | Registra una versión con un campo opcional (nullable) en su lugar (acto 05, paso 2) |
 | `QE_UNSUPPORTED_AGGREGATION` | `COUNT(*)` o `GROUP BY` | No soportado: usa `SELECT ... LIMIT` |
-| Varias filas para la misma clave | Los datos venían de Datagen (no entendido) | Usa `produce-message` para la demo del upsert (acto 06, paso 6) |
 | La tabla no coincide con los datos del topic | El topic tiene JSON plano, no Avro | Recrea el topic y produce con el schema (acto 04) |
+
+## Acto 07: conector y consumer
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| El conector `JSOTO-datagen-orders` está `FAILED` con `Missing write permission on topic(s) "demo.datagen-orders"` | Faltan las ACLs WRITE/DESCRIBE del conector sobre el topic (por ejemplo, tras `terraform apply -var connector_access=false`) | `terraform -chdir=cloud/terraform apply` y después `restart_connector` |
+| Tras restaurar las ACLs, el conector sigue `FAILED` | La tarea no se recupera sola, y las ACLs tardan en propagarse: un reinicio a los 20 s del `apply` no bastó | Espera ~1 min y reinicia otra vez. El segundo reinicio, ~2 min después, dejó el conector en `RUNNING` en unos 15 s |
+| `restart_connector` devuelve `restart_requested: true` pero el conector no arranca | Solo significa «petición aceptada» | Confirma el estado con `get_connector_status` |
+| `list_connectors` muestra `FAILED` pero no la causa | La lista no trae la traza | Llama a `get_connector_status` o `get_connector_error_summary`. `get_connector_logs` (nivel `ERROR`) trae el stacktrace de Connect sin nombrar el topic |
+| `query_metrics` de `consumer_lag_offsets` devuelve `{"data":[]}` | El grupo nunca existió: la métrica solo trae puntos mientras el grupo existe | Arranca el consumer (`scripts/consumer.sh start`) y espera unos minutos |
+| El lag de la métrica va por detrás del de `get-consumer-group-lag` | La telemetría llega con ~2-3 min de retraso; la tool del open-source pregunta al broker en vivo | Es lo esperado: usa la tool en vivo para el estado actual |
+| El conector Datagen rechaza el schema Avro (`Regex annotation is disallowed in the schema`) | Datagen no admite `regex` | Usa `options` o `range`, con `arg.properties` dentro del objeto `type` de cada campo (el Terraform ya lo hace así) |
+| La API de telemetría no responde en la URL `.com` de la documentación (*no reproducido*) | La documentación usa un dominio de ejemplo | Usa `https://api.telemetry.confluent.cloud/v2/metrics/cloud/query` |
+| `scripts/consumer.sh logs` no muestra nada o el contenedor no existe | El consumer no está en marcha | `scripts/consumer.sh status` y `scripts/consumer.sh start` |

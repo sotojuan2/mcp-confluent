@@ -37,7 +37,7 @@ Every entry here **happened or was reproduced** while building the demo, except 
 | Symptom | Cause | Fix |
 |---|---|---|
 | The regional server answers **404** | A Cloud API key does not work on the regional server | Use a **Global** API key (document 03) |
-| `FORBIDDEN: insufficient permissions` | The identity lacks the role for that tool | Expected for the read-only account on `restart_connector`: it is the demonstration of act 07 C |
+| `FORBIDDEN: insufficient permissions` | The identity lacks the role for that tool | Expected for the read-only account on `restart_connector`: it is the demonstration of act 08 C |
 
 To check the global managed server without Claude Code (tested; pass your base64 key):
 
@@ -58,5 +58,18 @@ The regional server answers in event-stream form (lines starting with `data:`); 
 | `FE_CUSTOMER_NOT_FOUND` | The Kafka topic was deleted and recreated under an existing table | Delete the table and enable it again (act 06, step 2) |
 | `MT_SCHEMA_ERROR ... a required field was added` | The schema got a required field | Register a version with an optional (nullable) field instead (act 05, step 2) |
 | `QE_UNSUPPORTED_AGGREGATION` | `COUNT(*)` or `GROUP BY` | Not supported: use `SELECT ... LIMIT` |
-| Several rows for the same key | The data came from Datagen (not understood) | Use `produce-message` for the upsert demo (act 06, step 6) |
 | The table does not match the topic data | The topic holds plain JSON, not Avro | Recreate the topic and produce with the schema (act 04) |
+
+## Act 07: connector and consumer
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Connector `JSOTO-datagen-orders` is `FAILED` with `Missing write permission on topic(s) "demo.datagen-orders"` | The connector's WRITE/DESCRIBE ACLs on the topic are missing (for example, after `terraform apply -var connector_access=false`) | `terraform -chdir=cloud/terraform apply` and then `restart_connector` |
+| After restoring the ACLs, the connector is still `FAILED` | The task does not recover by itself, and ACLs take time to propagate: a restart 20 s after the `apply` was not enough | Wait ~1 min and restart again. The second restart, ~2 min later, left the connector `RUNNING` in about 15 s |
+| `restart_connector` returns `restart_requested: true` but the connector does not start | It only means "request accepted" | Confirm the state with `get_connector_status` |
+| `list_connectors` shows `FAILED` but not the cause | The list carries no trace | Call `get_connector_status` or `get_connector_error_summary`. `get_connector_logs` (`ERROR` level) returns the Connect stacktrace without naming the topic |
+| `query_metrics` for `consumer_lag_offsets` returns `{"data":[]}` | The group never existed: the metric only has points while the group exists | Start the consumer (`scripts/consumer.sh start`) and wait a few minutes |
+| The metric's lag is behind `get-consumer-group-lag` | Telemetry arrives ~2-3 min late; the open-source tool asks the broker live | Expected: use the live tool for the current state |
+| The Datagen connector rejects the Avro schema (`Regex annotation is disallowed in the schema`) | Datagen does not accept `regex` | Use `options` or `range`, with `arg.properties` inside each field's `type` object (the Terraform already does it) |
+| The telemetry API does not answer at the documentation's `.com` URL (*not reproduced*) | The documentation uses an example domain | Use `https://api.telemetry.confluent.cloud/v2/metrics/cloud/query` |
+| `scripts/consumer.sh logs` shows nothing or the container does not exist | The consumer is not running | `scripts/consumer.sh status` and `scripts/consumer.sh start` |

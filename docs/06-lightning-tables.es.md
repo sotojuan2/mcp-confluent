@@ -1,4 +1,4 @@
-# 06. Acto: Lightning Tables (solo Cloud, ~6 min)
+# 06. Acto: Lightning Tables (solo Cloud, ~8 min)
 
 **Escenario:** leer los mismos datos de dos formas: **consumiendo el topic** (open-source) frente a **consultándolos con SQL** en una Lightning Table (MCP del Real-Time Context Engine).
 
@@ -42,8 +42,10 @@ Produce siempre **con el schema**: si el topic contiene mensajes JSON planos, la
 **El MCP open-source no tiene tools para esto** (se comprobó con la v1.6.1: no hay ninguna de Lightning Tables). Se habilita aparte, con una de estas vías:
 
 ```bash
+ENV_ID=$(terraform -chdir=cloud/terraform output -raw environment_id)
+LKC_ID=$(terraform -chdir=cloud/terraform output -raw kafka_cluster_id)
 confluent rtce rtce-topic create --cloud aws --region eu-west-1 --topic-name demo.orders --description "demo" \
-  --environment <ENV_ID> --cluster <LKC_ID> --wait
+  --environment "$ENV_ID" --cluster "$LKC_ID" --wait
 ```
 
 `--description`, `--cloud`, `--region` y `--topic-name` son obligatorios. Con `--wait` vuelve cuando la fase es `ACTIVE` (en la prueba tardó pocos minutos).
@@ -101,22 +103,6 @@ Es **solo lectura**: admite `SHOW TABLES`, `DESCRIBE`, y `SELECT` con `WHERE`, `
 
 Después repite la consulta del pedido 3. En la prueba, la consulta devolvió **solo la última versión** (`amount` 999) mientras que consumiendo el topic aparecían **ambos** mensajes (31,5 y 999), mientras la compactación no se haya ejecutado.
 
-## Paso 6 (opcional). Un flujo en vivo con Datagen
-
-Para enseñar la tabla alimentada por un flujo continuo, pide al agente que cree un conector **Datagen** (tool `create-connector`, solo Cloud; Platform no tiene Connect). Configuración probada, con un schema Avro propio que genera ids del 1 al 10 en `demo.orders`:
-
-> En `cloud`, crea un conector DatagenSource llamado `JSOTO-datagen-orders` que escriba Avro en `demo.orders` con un schema propio: `id` long entre 1 y 10, `amount` double entre 5 y 500 y `created_at` string con los valores 2026-11-26 y 2026-11-27. Usa `id` como clave, como máximo un registro por segundo, con autenticación de service account (`<id_de_demo-mcp-admin>`).
-
-Después pídele `get-connector-status` y repite la consulta del paso 4B: siguen llegando filas nuevas.
-
-Lo que mostró la prueba, para que no te sorprenda:
-
-- **Datagen registra una versión nueva del schema** (solo añade `connect.name`; es compatible).
-- **Opciones de Datagen**: la anotación `regex` se rechaza (`Regex annotation is disallowed in the schema`); usa `options` o `range`.
-- **El upsert no se cumplió con datos de Datagen**: la misma clave volvió en muchas filas, mientras que los mensajes producidos con `produce-message` sí se colapsaban en una. No se identificó la causa. Por eso la historia del upsert (paso 5) usa `produce-message`.
-- **Se factura** (la consola indica unos 0,038 $/hora más uso). **Bórralo** al terminar: el conector no está en Terraform.
-- El lanzador *Sample Data* de la consola produce **JSON Schema**, no Avro. Para seguir en Avro usa la configuración completa de Datagen de arriba.
-
 ## Qué decir
 
 - Consumir te da el **flujo**; la Lightning Table te da el **estado actual**, consultable por clave, filtro o rango, sin escribir un consumer.
@@ -132,4 +118,4 @@ Lo que mostró la prueba, para que no te sorprenda:
 - Hay facturación por uso; la documentación consultada no da cifras.
 - Los permisos: sobre el MCP, `DeveloperRead` a nivel de cluster permite listar, describir y consultar. A nivel de topic solo permite consultar. La documentación tiene una pequeña discrepancia entre páginas sobre los roles exactos; confírmalo con su tabla de control de acceso antes de asignarlos (la prueba usó la service account `demo-mcp-admin`).
 
-Siguiente: [07. Acto: Seguridad](07-security.es.md)
+Siguiente: [07. Acto: Troubleshooting con MCP](07-troubleshooting.es.md)
