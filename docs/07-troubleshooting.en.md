@@ -176,6 +176,49 @@ scripts/consumer.sh start
 
 About 1 min later, `get-consumer-group-lag` gave 7 messages, with the group `Stable` and 1 member. The consumer recovers by itself, **with no Terraform involved**.
 
+## Is anyone reading? (metrics only)
+
+The lag grows, but it is the **slowest** signal. To know whether a consumer is reading, without looking at Docker or the broker, the managed MCP has three other metrics. Ask the agent:
+
+> Using the cluster metrics, tell me whether anyone is reading `demo.datagen-orders`: compare the records produced with the ones delivered to consumers, and the connections of the consumer's service account, over the last 10 minutes.
+
+Tool: `query_metrics` with `cluster_id`, `interval` `PT10M/now`, `granularity` `PT1M` and these metrics:
+
+| Metric | `group_by` | What it says |
+|---|---|---|
+| `io.confluent.kafka.server/received_records` | `["metric.topic"]` | What the connector **produces** (~110-127 per minute) |
+| `io.confluent.kafka.server/sent_records` | `["metric.topic"]` | What is **delivered to consumers** |
+| `io.confluent.kafka.server/active_connection_count` | `["metric.principal_id"]` | Open connections per service account (the consumer's is `consumer_sa_id`) |
+| `io.confluent.kafka.server/consumer_lag_offsets` | `["metric.consumer_group_status","metric.consumer_group_member_id"]` | Who the group member is |
+
+Real series, stopping the consumer at ~12:15 and starting it again at ~12:20 (UTC):
+
+| Minute | Produced | Delivered | Consumer connections | Group member |
+|---|---|---|---|---|
+| 12:14 | 122 | 114 | 3 | `console-consumer-…` |
+| 12:15 | 124 | 30 | 0 | `NONE` |
+| 12:16 to 12:19 | 107 to 127 | **0** | **0** | `NONE` |
+| 12:20 | 123 | 167 | 3 | |
+| 12:21 | 125 | **638** | 5 | |
+
+How to read it:
+
+| Signal | A consumer is reading | Nobody is |
+|---|---|---|
+| Delivered vs produced | Similar | Delivered at **0** |
+| Connections of the consumer's service account | Greater than 0 | **0** |
+| Group member in `consumer_lag_offsets` | A real ID (`console-consumer-…`) | `NONE` |
+| Lag | Stable | Grows ~120 per minute |
+
+The 638 is the consumer draining the queue built up while it was stopped, plus the new records. When delivered equals produced again, it is caught up.
+
+Notes:
+
+- `sent_records` is **per topic**, not per group: it does not tell several consumers of the same topic apart. For that use `consumer_lag_offsets` with `consumer_group_id`.
+- In the test, `sent_records` and the connections already reached the current minute while `consumer_lag_offsets` was a few minutes behind. To detect "someone is reading" do not wait for the lag. It is a single observation, not a measurement of each metric's delay.
+- The last minute is always **partial**: a low value in the current minute is not a drop. It is corrected when the minute closes.
+- With an empty group, `consumer_lag_offsets` labels the member `NONE`.
+
 ## What to say
 
 - **Minimal permissions per component:** the connector and the consumer each have only what they need, so a missing permission breaks exactly one thing.
@@ -193,7 +236,7 @@ About 1 min later, `get-consumer-group-lag` gave 7 messages, with the group `Sta
 | `get_connector_logs` | Global managed | A |
 | `get_connector_fix_recommendations` | Global managed | A |
 | `restart_connector` | Global managed | A |
-| `list_metrics`, `query_metrics` | Global managed | B |
+| `list_metrics`, `query_metrics` | Global managed | B, Is anyone reading? |
 | `list-consumer-groups` | Open-source | B |
 | `describe-consumer-group` | Open-source | B |
 | `get-consumer-group-lag` | Open-source | B |

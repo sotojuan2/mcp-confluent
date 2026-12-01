@@ -174,6 +174,49 @@ scripts/consumer.sh start
 
 Aproximadamente 1 min después, `get-consumer-group-lag` dio 7 mensajes, con el grupo `Stable` y 1 miembro. El consumer se recupera solo, **sin intervención de Terraform**.
 
+## ¿Hay alguien leyendo? (solo con métricas)
+
+El lag sube, pero es la señal **más lenta**. Para saber si hay un consumer leyendo, sin mirar Docker ni el broker, el MCP gestionado tiene otras tres métricas. Pide al agente:
+
+> Con las métricas del cluster, dime si alguien está leyendo `demo.datagen-orders`: compara los registros producidos con los entregados a consumers, y las conexiones de la service account del consumer, en los últimos 10 minutos.
+
+Tool: `query_metrics` con `cluster_id`, `interval` `PT10M/now`, `granularity` `PT1M` y estas métricas:
+
+| Métrica | `group_by` | Qué dice |
+|---|---|---|
+| `io.confluent.kafka.server/received_records` | `["metric.topic"]` | Lo que el conector **produce** (~110-127 por minuto) |
+| `io.confluent.kafka.server/sent_records` | `["metric.topic"]` | Lo que se **entrega a consumers** |
+| `io.confluent.kafka.server/active_connection_count` | `["metric.principal_id"]` | Conexiones abiertas por cada service account (la del consumer es `consumer_sa_id`) |
+| `io.confluent.kafka.server/consumer_lag_offsets` | `["metric.consumer_group_status","metric.consumer_group_member_id"]` | Quién es el miembro del grupo |
+
+Serie real, parando el consumer a las ~12:15 y volviéndolo a arrancar a las ~12:20 (UTC):
+
+| Minuto | Producidos | Entregados | Conexiones del consumer | Miembro del grupo |
+|---|---|---|---|---|
+| 12:14 | 122 | 114 | 3 | `console-consumer-…` |
+| 12:15 | 124 | 30 | 0 | `NONE` |
+| 12:16 a 12:19 | 107 a 127 | **0** | **0** | `NONE` |
+| 12:20 | 123 | 167 | 3 | |
+| 12:21 | 125 | **638** | 5 | |
+
+Cómo leerlo:
+
+| Señal | Hay consumer leyendo | No hay |
+|---|---|---|
+| Entregados frente a producidos | Parecidos | Entregados en **0** |
+| Conexiones de la service account del consumer | Mayor que 0 | **0** |
+| Miembro del grupo en `consumer_lag_offsets` | Un ID real (`console-consumer-…`) | `NONE` |
+| Lag | Estable | Sube ~120 por minuto |
+
+El 638 es el consumer vaciando la cola acumulada mientras estuvo parado, más lo nuevo. Cuando entregados vuelve a igualar a producidos, está al día.
+
+Notas:
+
+- `sent_records` es **por topic**, no por grupo: no distingue entre varios consumers del mismo topic. Para eso usa `consumer_lag_offsets` con `consumer_group_id`.
+- En la prueba, `sent_records` y las conexiones ya llegaban hasta el minuto actual mientras `consumer_lag_offsets` seguía unos minutos por detrás. Para detectar «hay alguien leyendo» no esperes al lag. Es una sola observación, no una medición del retraso de cada métrica.
+- El último minuto siempre es **parcial**: un valor bajo en el minuto en curso no es una bajada. Se corrige al cerrarse.
+- Con el grupo vacío, `consumer_lag_offsets` etiqueta al miembro como `NONE`.
+
 ## Qué decir
 
 - **Permisos mínimos por componente:** el conector y el consumer tienen cada uno solo lo que necesitan, y por eso un permiso que falta rompe exactamente una cosa.
@@ -191,7 +234,7 @@ Aproximadamente 1 min después, `get-consumer-group-lag` dio 7 mensajes, con el 
 | `get_connector_logs` | Gestionado global | A |
 | `get_connector_fix_recommendations` | Gestionado global | A |
 | `restart_connector` | Gestionado global | A |
-| `list_metrics`, `query_metrics` | Gestionado global | B |
+| `list_metrics`, `query_metrics` | Gestionado global | B, ¿Hay alguien leyendo? |
 | `list-consumer-groups` | Open-source | B |
 | `describe-consumer-group` | Open-source | B |
 | `get-consumer-group-lag` | Open-source | B |
