@@ -59,17 +59,23 @@ O en la consola: Environments, tu cluster, **Lightning Tables**, **Add Lightning
 Para consultar hace falta una **Global API key** (la que crea nuestro Terraform es de tipo Cloud y no vale). Esta key se crea a mano, así que Terraform no la borra: el documento 99 lo cubre.
 
 ```bash
-confluent api-key create --resource global --service-account <id_de_demo-mcp-admin> --description "lightning demo"
-echo -n '<api_key>:<api_secret>' | base64
+SA_ID=$(terraform -chdir=cloud/terraform output -raw admin_sa_id)
+confluent api-key create --resource global --service-account "$SA_ID" --description "lightning demo"
 ```
 
 Registra el servidor del Real-Time Context Engine:
 
 ```bash
-claude mcp add --transport http confluent-rtce \
-  "https://mcp.eu-west-1.aws.confluent.cloud/mcp/v1/context-engine/organizations/<ORG_ID>/environments/<ENV_ID>/kafka-clusters/<LKC_ID>" \
-  --header "Authorization: Basic <valor_base64>"
+API_KEY=TU_API_KEY
+read -s "API_SECRET?Secret: "; echo
+AUTH=$(echo -n "$API_KEY:$API_SECRET" | base64 | tr -d '\n')
+ENV_ID=$(terraform -chdir=cloud/terraform output -raw environment_id)
+LKC_ID=$(terraform -chdir=cloud/terraform output -raw kafka_cluster_id)
+ORG_ID=$(confluent organization list -o json | python3 -c "import sys,json; print([o['id'] for o in json.load(sys.stdin) if o.get('is_current')][0])")
+claude mcp add --transport http confluent-rtce "https://mcp.eu-west-1.aws.confluent.cloud/mcp/v1/context-engine/organizations/$ORG_ID/environments/$ENV_ID/kafka-clusters/$LKC_ID" --header "Authorization: Basic $AUTH"
 ```
+
+Sustituye `TU_API_KEY` por la key que mostró la CLI. El `read -s` te pide el secreto sin dejarlo en el historial. Cópialo tal cual, sin comentarios (`#`) en zsh.
 
 También admite OAuth (`--client-id claude-cli`), igual que el MCP gestionado del documento 03.
 

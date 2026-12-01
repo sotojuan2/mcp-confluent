@@ -99,3 +99,7 @@ output "consumer_sr_api_secret" {
   value     = confluent_api_key.consumer_sr.secret
   sensitive = true
 }
+
+output "admin_sa_id" {
+  value = confluent_service_account.admin.id
+}
